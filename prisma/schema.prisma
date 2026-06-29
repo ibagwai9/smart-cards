@@ -1,0 +1,99 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "mysql"
+  url      = env("DATABASE_URL")
+}
+
+model Org {
+  id        String   @id @default(cuid())
+  name      String
+  logoUrl   String?
+  plan      String   @default("free") // free | starter | pro | enterprise
+  createdAt DateTime @default(now())
+  users     User[]
+  jobs      Job[]
+  orders    Order[]
+  templates Template[]
+  invites   Invite[]
+  members   Member[]
+}
+
+model User {
+  id           String   @id @default(cuid())
+  orgId        String
+  org          Org      @relation(fields: [orgId], references: [id])
+  name         String
+  email        String   @unique
+  passwordHash String
+  role         String   @default("member") // owner | admin | member
+  isSuperAdmin Boolean  @default(false)
+  createdAt    DateTime @default(now())
+}
+
+model Template {
+  id        String   @id @default(cuid())
+  orgId     String
+  org       Org      @relation(fields: [orgId], references: [id])
+  name      String
+  config    Json     // TemplateConfig object
+  isDefault Boolean  @default(false)
+  createdAt DateTime @default(now())
+}
+
+model Job {
+  id          String   @id @default(cuid())
+  orgId       String
+  org         Org      @relation(fields: [orgId], references: [id])
+  status      String   @default("pending") // pending | processing | done | failed
+  cardCount   Int
+  pdfUrl      String?  // R2 signed URL after completion
+  errorMsg    String?
+  templateId  String?
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+  order       Order?
+}
+
+model Invite {
+  id        String   @id @default(cuid())
+  orgId     String
+  org       Org      @relation(fields: [orgId], references: [id])
+  token     String   @unique @default(cuid())
+  email     String?
+  usedAt    DateTime?
+  expiresAt DateTime
+  member    Member?
+  createdAt DateTime @default(now())
+}
+
+model Member {
+  id         String   @id @default(cuid())
+  orgId      String
+  org        Org      @relation(fields: [orgId], references: [id])
+  inviteId   String?  @unique
+  invite     Invite?  @relation(fields: [inviteId], references: [id])
+  name       String
+  email      String?
+  role       String?
+  department String?
+  photoUrl   String?   @db.Text
+  createdAt  DateTime @default(now())
+}
+
+model Order {
+  id          String   @id @default(cuid())
+  orgId       String
+  org         Org      @relation(fields: [orgId], references: [id])
+  jobId       String   @unique
+  job         Job      @relation(fields: [jobId], references: [id])
+  status      String   @default("pending") // pending | paid | printing | shipped | delivered
+  amount      Int      // kobo/cents
+  currency    String   @default("NGN")
+  paystackRef String?
+  address     Json?
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+}
